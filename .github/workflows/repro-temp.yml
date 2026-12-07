@@ -75,13 +75,40 @@ jobs:
           sleep 20
           for P in / /d1 /kv /throw; do
             echo "--- $P at $(date -u +%Y-%m-%dT%H:%M:%SZ) ---"
-            curl -s -o /dev/null -w "%{http_code}\n" "$URL$P" || true
+            curl -s -i "$URL$P" | head -c 2000 || true
+            echo
           done
           sleep 15
           kill $TAIL_PID || true
           sleep 2
           echo "--- tail log ---"
           cat ../tail.log || echo "no tail log"
+      - name: Hello-world control (no bindings)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          TAG="repro-${{ github.run_id }}"
+          mkdir -p hello
+          cat > hello/index.js <<'EOF'
+          export default {
+            async fetch() {
+              return new Response("hello", { status: 200 });
+            },
+          };
+          EOF
+          cat > hello/wrangler.toml <<EOF
+          name = "$TAG-hello"
+          main = "index.js"
+          compatibility_date = "2026-12-01"
+          EOF
+          cd hello
+          wrangler deploy 2>&1 | tee ../hello-deploy.log
+          HELLO_URL="https://$TAG-hello.mayihuli2.workers.dev"
+          echo "Hello URL $HELLO_URL"
+          curl -s -i "$HELLO_URL/" | head -c 2000 || true
+          echo
+          cd ..
       - name: Upload logs
         uses: actions/upload-artifact@v4
         if: always()
@@ -90,6 +117,7 @@ jobs:
           path: |
             deploy.log
             tail.log
+            hello-deploy.log
   cleanup:
     runs-on: ubuntu-latest
     needs: repro
@@ -113,6 +141,7 @@ jobs:
           if [ -z "$TAG" ]; then echo "no tag recorded, nothing to clean"; exit 0; fi
           echo "Cleaning up $TAG (D1 $D1_ID, KV $KV_ID)"
           echo y | wrangler delete "$TAG" || true
+          echo y | wrangler delete "$TAG-hello" || true
           echo y | wrangler d1 delete "$TAG-db" || true
           echo y | wrangler kv namespace delete --namespace-id "$KV_ID" || true
           echo "--- verify Worker gone (expect 404) ---"
