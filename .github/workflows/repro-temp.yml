@@ -65,7 +65,7 @@ jobs:
           cd repro
           wrangler whoami
           wrangler deploy 2>&1 | tee ../deploy.log
-          URL=$(grep -oE "https://[A-Za-z0-9_-]+\.workers\.dev" ../deploy.log | head -1)
+          URL=$(grep -oE "https:/./[A-Za-z0-9_.-]+\.workers\.dev" ../deploy.log | head -1)
           if [ -z "$URL" ]; then echo "ERROR: no workers.dev URL in deploy.log"; cat ../deploy.log; exit 1; fi
           echo "url=$URL" >> "$GITHUB_OUTPUT"
           echo "Deployed to $URL"
