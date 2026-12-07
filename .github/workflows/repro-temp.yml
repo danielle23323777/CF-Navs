@@ -65,7 +65,8 @@ jobs:
           cd repro
           wrangler whoami
           wrangler deploy 2>&1 | tee ../deploy.log
-          URL=$(grep -oE "https:/./[A-Za-z0-9_.-]+\.workers\.dev" ../deploy.log | head -1)
+          URL=$(sed -E 's/\x1b\[[0-9;]*[a-zA-Z]//g; s/\x1b\]8;;[^\x07]*\x07//g; s/\x1b\\//g' ../deploy.log | grep -oE "https://[A-Za-z0-9_.-]+\.workers\.dev" | head -1)
+                if [ -z "$URL" ]; then URL="https://$TAG.mayihuli2.workers.dev"; echo "URL grep empty, falling back to constructed URL $URL"; fi
           if [ -z "$URL" ]; then echo "ERROR: no workers.dev URL in deploy.log"; cat ../deploy.log; exit 1; fi
           echo "url=$URL" >> "$GITHUB_OUTPUT"
           echo "Deployed to $URL"
