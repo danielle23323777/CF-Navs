@@ -1,0 +1,42 @@
+name: Wrangler tail capture (test only)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tail:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Capture production tail
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npx wrangler@4.131.1 tail cf-navs --format json > prod-tail.log 2>&1 &
+          TAIL_PID=$!
+          sleep 10
+          echo "--- hitting / ---"
+          curl -s -o /dev/null -w "%{http_code}\n" https://cf-navs.mayihuli2.workers.dev/ || true
+          date -u +"%Y-%m-%dT%H:%M:%SZ"
+          echo "--- hitting /api/config ---"
+          curl -s -o /dev/null -w "%{http_code}\n" https://cf-navs.mayihuli2.workers.dev/api/config || true
+          date -u +"%Y-%m-%dT%H:%M:%SZ"
+          echo "--- hitting /api/public/data ---"
+          curl -s -o /dev/null -w "%{http_code}\n" https://cf-navs.mayihuli2.workers.dev/api/public/data || true
+          date -u +"%Y-%m-%dT%H:%M:%SZ"
+          sleep 15
+          kill $TAIL_PID || true
+          sleep 2
+          echo "--- tail log ---"
+          cat prod-tail.log || echo "no tail log"
+      - name: Upload tail log
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: prod-tail-log
+          path: prod-tail.log
