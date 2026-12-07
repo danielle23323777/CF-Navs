@@ -12,6 +12,9 @@ fallthrough = true
 
 # Keep missing hashed chunks as 404s. The Worker applies the SPA shell fallback
 # only to document navigations, so a missing /assets/* request cannot receive index.html.
+# NOTE: Do not remove the [assets] binding below. A dashboard deploy that
+# omitted it left env.ASSETS undefined at runtime and broke the site with
+# Error 1101 (TypeError: Cannot read properties of undefined (reading fetch)).
 [assets]
 directory = "./dist"
 binding = "ASSETS"
